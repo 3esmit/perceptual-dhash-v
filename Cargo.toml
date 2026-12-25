@@ -1,0 +1,11 @@
+[package]
+name = "perceptual-dhash-v"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.90"
+description = "Vertical dHash in Rust for comparing image brightness changes from top to bottom."
+license = "AGPL-3.0-or-later"
+repository = "https://github.com/3esmit/perceptual-dhash-v"
+
+[dependencies]
+perceptual-core = { git = "https://github.com/3esmit/perceptual-core.git", rev = "995938f8dbbf4dccb1b945a9b8704f1573a644f1" }
