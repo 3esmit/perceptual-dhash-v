@@ -4,7 +4,11 @@ Version 0.1.0
 
 Vertical dHash in Rust for comparing image brightness changes from top to bottom.
 
-[**Benchmark results**](#performance) · **1.96× to 4.61× speedup** over the reference across 5 inputs. Rust used **49.00% to 78.32% less time** per call. All 5 outputs matched.
+| Reference | Median time saved | Speedup range | Rust faster | Exact matches |
+| --- | ---: | ---: | ---: | ---: |
+| ImageHash 4.3.2 | **67.88%** | 1.96×–4.61× | 5/5 | 5/5 |
+
+Each case counts equally in the median. [See per-input timings and resource use](#performance).
 
 ## Usage
 
@@ -30,7 +34,7 @@ The algorithm compares adjacent rows of an 8×9 grayscale thumbnail. A brighter 
 
 ## Performance
 
-Times are medians per call. **Time vs. reference** shows the percentage of time saved or added. **Speedup** is reference time divided by Rust time. Values above 1× favor Rust.
+Times are medians per call. Time saved is the difference between the reference and Rust times divided by the reference time. Speedup is the reference time divided by the Rust time. Values above 1× favor Rust.
 
 ### `hash` vs. ImageHash 4.3.2
 
