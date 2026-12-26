@@ -1,21 +1,25 @@
-# perceptual-dhash-v
+# dhash-v
+
+Version 0.1.0
 
 Vertical dHash in Rust for comparing image brightness changes from top to bottom.
+
+[**Benchmark results**](#performance) · **1.96× to 4.61× speedup** over the reference across 5 inputs. Rust used **49.00% to 78.32% less time** per call. All 5 outputs matched.
 
 ## Usage
 
 Add the library to a Rust project with Cargo.
 
 ```sh
-cargo add --git https://github.com/3esmit/perceptual-dhash-v.git perceptual-dhash-v
+cargo add --git https://github.com/3esmit/rust-dhash-v.git --branch codex/hash-compatibility-benchmarks dhash-v
 ```
 
 ```rust
-use perceptual_dhash_v::Rgb;
+use dhash_v::Rgb;
 
 let rgb = vec![127; 64 * 64 * 3];
 let image = Rgb { width: 64, height: 64, pixels: &rgb };
-let signature = perceptual_dhash_v::hash(&image).unwrap();
+let signature = dhash_v::hash(&image).unwrap();
 ```
 
 Pass one decoded `Rgb` image with each dimension between 1 and 1024 pixels. Supply exactly `width * height * 3` bytes of packed RGB8 in row-major order, with orientation already applied.
@@ -24,33 +28,32 @@ The `Vec<String>` contains one 64-bit hash encoded as 16 hexadecimal digits. Com
 
 The algorithm compares adjacent rows of an 8×9 grayscale thumbnail. A brighter pixel below sets a bit. Comparisons run left to right across each row.
 
-## Implementation notes
+## Performance
 
-Two slices of the same grayscale thumbnail, offset by eight bytes, pair each pixel with the one below it. The packer consumes those comparisons in ImageHash’s row order without allocating a difference matrix. The `VertGradient` implementation in `image_hasher` 3.1.1 packs columns first, so comparing the two layouts requires transposing its 8×8 bit grid.
+Times are medians per call. **Time vs. reference** shows the percentage of time saved or added. **Speedup** is reference time divided by Rust time. Values above 1× favor Rust.
 
-### Lossless index storage
+### `hash` vs. ImageHash 4.3.2
 
-An index can store each 16-digit hexadecimal value as 8 bytes, halving the payload. Keep the original byte order and restore leading zeros when formatting the string. Round-trip checks recovered every tested value. This is an optional storage format. The public API and hashing cost are unchanged.
+| Input | Time vs. reference | Speedup | Rust (µs) | Reference (µs) |
+| --- | ---: | ---: | ---: | ---: |
+| 64×64 noise | **75.12% less** | 4.02× | 12.321 | 49.53 |
+| 512×512 noise | **60.92% less** | 2.56× | 802.976 | 2,054.733 |
+| 512×512 pattern | **49.00% less** | 1.96× | 762.312 | 1,494.6 |
+| 640×480 noise | **67.88% less** | 3.11× | 872.233 | 2,715.789 |
+| 1024×1024 noise | **78.32% less** | 4.61× | 3,352.726 | 15,465.995 |
 
-## Performance and resource use
+<details>
+<summary>hash — latency, throughput, CPU, memory, allocations and I/O</summary>
 
-The v7 run checked all 5 cases below against freshly executed references and the v6 outputs. The v6 column gives the earlier Rust median for the same input. The two runs were independent, so changes between releases also reflect machine load.
+Each row uses 51 warm Rust calls and 21 reference calls. CPU is mean process time per call. Peak RSS includes the input, libraries and runtime. PSS counts a proportional share of resident pages. VM includes virtual reservations.
 
-Tests used Rust 1.90.0 in release mode on Linux x86-64 with an Intel Xeon Platinum 8370C. Each process ran on one logical CPU. Different cases could run concurrently. Times are per call. Noise uses NumPy 2.3.5 with a fresh default_rng(51979) for each RGB size. The pattern combines gradients, XOR and products of pixel coordinates. Rust returns hexadecimal strings. The reference timing excludes conversion to hexadecimal.
-
-CPU is mean process time per call. Peak RSS includes the input, libraries and runtime. PSS counts a proportional share of resident pages. VM includes virtual reservations. Rust used one thread.
-
-### `hash` and ImageHash 4.3.2
-
-All 5 outputs matched. Rust had a lower median in 5 of 5 cases. Each row uses 51 warm Rust calls and 21 reference calls. A ratio above 1 favors Rust.
-
-| Input | v6 µs | v7 µs | v7 p95 µs | Ref µs | Ref p95 µs | Ref / Rust | Calls/s |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 64×64 noise | 11.60 | 12.32 | 12.46 | 49.53 | 278.5 | 4.020× | 81,162 |
-| 512×512 noise | 675.3 | 803.0 | 3439.8 | 2054.7 | 4615.0 | 2.559× | 1245.4 |
-| 512×512 pattern | 689.3 | 762.3 | 1063.5 | 1494.6 | 4141.5 | 1.961× | 1311.8 |
-| 640×480 noise | 760.2 | 872.2 | 2564.2 | 2715.8 | 5107.1 | 3.114× | 1146.5 |
-| 1024×1024 noise | 2622.2 | 3352.7 | 8561.9 | 15,466 | 20,251 | 4.613× | 298.3 |
+| Input | Rust p95 µs | Ref p95 µs | Rust calls/s |
+| --- | ---: | ---: | ---: |
+| 64×64 noise | 12.46 | 278.5 | 81,162 |
+| 512×512 noise | 3439.8 | 4615.0 | 1245.4 |
+| 512×512 pattern | 1063.5 | 4141.5 | 1311.8 |
+| 640×480 noise | 2564.2 | 5107.1 | 1146.5 |
+| 1024×1024 noise | 8561.9 | 20,251 | 298.3 |
 
 | Input | CPU µs | Ref CPU µs | Peak RSS MiB | Ref RSS MiB | End PSS MiB | Peak VM MiB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -59,9 +62,6 @@ All 5 outputs matched. Rust had a lower median in 5 of 5 cases. Each row uses 51
 | 512×512 pattern | 800.6 | 1954.1 | 2.99 | 24.75 | 2.27 | 8.49 |
 | 640×480 noise | 983.0 | 3242.1 | 3.23 | 25.09 | 2.50 | 8.54 |
 | 1024×1024 noise | 3141.0 | 13,362 | 6.02 | 30.81 | 5.30 | 12.27 |
-
-<details>
-<summary>Rust allocations, throughput and operating system counters</summary>
 
 Each heap column is in bytes. The allocation counts separate new allocations and reallocations. Growth sums requests plus positive resize increments. Output is live heap held by the returned value.
 
@@ -123,11 +123,23 @@ Each row uses 21 warm calls. Match compares the complete output against the sele
 <details>
 <summary>Measurement method</summary>
 
-The Rust timer covers the public call on in-memory input after five warm-ups. It excludes startup, input loading, result checks and destruction. First call reports one cold measurement. A separate CPU batch includes result destruction. Calls/s is the reciprocal of the median. The p95 column uses nearest rank.
+Tests used Rust 1.90.0 in release mode on Linux x86-64 with an Intel Xeon Platinum 8370C. Each process used one logical CPU. Different inputs could run concurrently.
 
-A separate Rust executable records live heap bytes above the pre-call baseline. The input, stack space and allocator overhead are excluded. All 11 warm allocation checks agreed. Exact agreement applies to the cases and reference versions shown.
+Noise uses NumPy 2.3.5 with a fresh default_rng(51979) for each RGB size. The pattern combines gradients, XOR and products of pixel coordinates. Rust returns hexadecimal strings. The reference timing excludes conversion to hexadecimal.
+
+The Rust timer covers the public call on in-memory input after five warm-ups. It excludes startup, input loading, result checks and destruction. The CPU batch includes result destruction. Calls/s is the reciprocal of the median. The p95 column uses nearest rank.
+
+A separate Rust executable measures live heap bytes above the pre-call baseline. Input, stack space and allocator overhead are excluded. All 11 warm allocation checks agreed. Exact agreement applies to the inputs and reference profiles shown.
 
 </details>
+
+## Implementation notes
+
+Two slices of the same grayscale thumbnail, offset by eight bytes, pair each pixel with the one below it. The packer consumes those comparisons in ImageHash’s row order without allocating a difference matrix. The `VertGradient` implementation in `image_hasher` 3.1.1 packs columns first, so comparing the two layouts requires transposing its 8×8 bit grid.
+
+### Lossless index storage
+
+An index can store each 16-digit hexadecimal value as 8 bytes, halving the payload. Keep the original byte order and restore leading zeros when formatting the string.
 
 ## Development
 
@@ -140,4 +152,4 @@ Run `cargo test --all-features` with Rust 1.90 or later.
 
 ## Origin and license
 
-Original Rust implementation at revision `cf2593cf24a7f5633393ce2afda87690086749eb`. See [AGPL-3.0-or-later](https://github.com/3esmit/perceptual-dhash-v/blob/1d5504e94bdd4205961f554a50e720d01e007e84/LICENSE).
+This Rust implementation is licensed under [AGPL-3.0-or-later](https://github.com/3esmit/rust-dhash-v/blob/main/LICENSE).
